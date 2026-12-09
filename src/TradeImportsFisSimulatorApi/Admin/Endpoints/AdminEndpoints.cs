@@ -29,12 +29,15 @@ public static class AdminEndpoints
 
     private static async Task<Ok<NextIdResponse>> NextId(
         [FromServices] IIuuReferenceCounter referenceCounter,
+        [FromServices] TimeProvider timeProvider,
         CancellationToken cancellationToken
     )
     {
-        var lastReference = await referenceCounter.GetLastReferenceAsync(cancellationToken);
-        return TypedResults.Ok(
-            new NextIdResponse(IuuReferenceGenerator.Next(lastReference is null ? [] : [lastReference]))
+        var now = timeProvider.GetUtcNow();
+        var lastReference = await referenceCounter.GetLastReferenceAsync(
+            IuuReferenceGenerator.TwoDigitYear(now),
+            cancellationToken
         );
+        return TypedResults.Ok(new NextIdResponse(IuuReferenceGenerator.Next(lastReference, now)));
     }
 }

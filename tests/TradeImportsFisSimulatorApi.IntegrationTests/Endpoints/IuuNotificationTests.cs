@@ -75,8 +75,8 @@ public class IuuNotificationTests : SqsTestBase
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(await FindIuuNotification(reference));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(await FindIuuNotification(reference));
     }
 
     [Fact]
@@ -128,6 +128,22 @@ public class IuuNotificationTests : SqsTestBase
         var notification = Deserialize(message);
         Assert.Equal(updated["iuuNotification"]["lastUpdated"].ToUniversalTime(), notification.LastUpdated);
         Assert.Equal(traceId, message.MessageAttributes[TraceHeader].StringValue);
+    }
+
+    [Fact]
+    public async Task Post_WhenReferenceNotInFisFormat_ShouldStillBeCreated()
+    {
+        using var client = CreateHttpClient();
+        var reference = $"IUU.TEST.{Guid.NewGuid():N}";
+
+        var response = await client.PostAsJsonAsync(
+            $"/iuunotification/{reference}",
+            new { iuuCheckOutcome = "IUUOK" },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(await FindIuuNotification(reference));
     }
 
     [Fact]
@@ -213,7 +229,7 @@ public class IuuNotificationTests : SqsTestBase
     {
         using var client = CreateHttpClient();
         await Reset(client);
-        var references = Enumerable.Range(1, 12).Select(i => $"IUU.GB.2026.{i:D7}").ToList();
+        var references = Enumerable.Range(1, 12).Select(i => FisReference(TestYear, i)).ToList();
         foreach (var reference in references)
         {
             await Create(client, reference, "IUUOK");
@@ -229,7 +245,7 @@ public class IuuNotificationTests : SqsTestBase
     {
         using var client = CreateHttpClient();
         await Reset(client);
-        var references = Enumerable.Range(1, 5).Select(i => $"IUU.GB.2026.{i:D7}").ToList();
+        var references = Enumerable.Range(1, 5).Select(i => FisReference(TestYear, i)).ToList();
         foreach (var reference in references)
         {
             await Create(client, reference, "IUUOK");

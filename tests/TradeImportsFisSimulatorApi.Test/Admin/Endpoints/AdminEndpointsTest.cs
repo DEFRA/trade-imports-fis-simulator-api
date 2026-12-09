@@ -25,24 +25,24 @@ public class AdminEndpointsTest
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
-        factory.ReferenceCounter.GetLastReferenceAsync(Arg.Any<CancellationToken>()).Returns("IUU.GB.2026.0000041");
+        factory.ReferenceCounter.GetLastReferenceAsync(26, Arg.Any<CancellationToken>()).Returns("GBN-FIS-26-00001A");
         using var client = factory.CreateClient();
 
         var response = await client.GetFromJsonAsync<NextIdResponse>("/admin/nextId", cancellationToken);
 
-        Assert.Equal("IUU.GB.2026.0000042", response?.NextId);
+        Assert.Equal("GBN-FIS-26-00001B", response?.NextId);
     }
 
     [Fact]
-    public async Task NextId_WhenNothingCounted_ShouldReturnOne()
+    public async Task NextId_WhenNothingCountedThisYear_ShouldReturnFirstOfYear()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
-        factory.ReferenceCounter.GetLastReferenceAsync(Arg.Any<CancellationToken>()).Returns((string?)null);
+        factory.ReferenceCounter.GetLastReferenceAsync(26, Arg.Any<CancellationToken>()).Returns((string?)null);
         using var client = factory.CreateClient();
 
         var response = await client.GetFromJsonAsync<NextIdResponse>("/admin/nextId", cancellationToken);
 
-        Assert.Equal("1", response?.NextId);
+        Assert.Equal("GBN-FIS-26-000001", response?.NextId);
     }
 }

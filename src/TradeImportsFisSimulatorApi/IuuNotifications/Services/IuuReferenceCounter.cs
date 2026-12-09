@@ -7,14 +7,15 @@ namespace TradeImportsFisSimulatorApi.IuuNotifications.Services;
 public interface IIuuReferenceCounter
 {
     /// <summary>
-    /// Records a created reference, if its trailing number is larger than the largest recorded so far.
+    /// Records a created FIS reference, if its sequence number is larger than the largest recorded so far for its year.
     /// </summary>
     Task RecordAsync(string reference, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the reference with the largest trailing number recorded so far, or null if none has been recorded.
+    /// Returns the reference with the largest sequence number recorded so far for a two digit year, or null if none
+    /// has been recorded for it.
     /// </summary>
-    Task<string?> GetLastReferenceAsync(CancellationToken cancellationToken = default);
+    Task<string?> GetLastReferenceAsync(int year, CancellationToken cancellationToken = default);
 }
 
 public class IuuReferenceCounterDocument
@@ -27,7 +28,7 @@ public class IuuReferenceCounterDocument
 }
 
 /// <summary>
-/// Keeps the largest IUU reference in the counters collection, so the next id carries on from it
+/// Keeps the largest FIS reference of each year in the counters collection, so the next id carries on from it
 /// after the notifications have been deleted. /admin/reset does not clear this collection.
 /// </summary>
 [ExcludeFromCodeCoverage]
@@ -37,14 +38,17 @@ public class IuuReferenceCounter(IMongoDbClientFactory connectionFactory, ILogge
 {
     public const string CollectionName = "counters";
 
-    private const string CounterId = "iuuNotification";
+    // One counter per year, as each year's sequence starts again from 000001.
+    private static string CounterId(int year) => $"fisReference-{year:D2}";
 
     public async Task RecordAsync(string reference, CancellationToken cancellationToken = default)
     {
-        if (!IuuReferenceGenerator.TryGetTrailingNumber(reference, out var number))
+        if (!IuuReferenceGenerator.TryParse(reference, out var year, out var number))
         {
             return;
         }
+
+        var counterId = CounterId(year);
 
         var update = Builders<IuuReferenceCounterDocument>
             .Update.Set(c => c.LastReference, reference)
@@ -55,7 +59,7 @@ public class IuuReferenceCounter(IMongoDbClientFactory connectionFactory, ILogge
             // Only matches when the new number is larger. If the counter exists with a larger or equal
             // number the upsert tries to insert a second document with the same _id, which fails.
             await Collection.UpdateOneAsync(
-                c => c.Id == CounterId && c.LastNumber < number,
+                c => c.Id == counterId && c.LastNumber < number,
                 update,
                 new UpdateOptions { IsUpsert = true },
                 cancellationToken
@@ -67,10 +71,11 @@ public class IuuReferenceCounter(IMongoDbClientFactory connectionFactory, ILogge
         }
     }
 
-    public async Task<string?> GetLastReferenceAsync(CancellationToken cancellationToken = default)
+    public async Task<string?> GetLastReferenceAsync(int year, CancellationToken cancellationToken = default)
     {
+        var counterId = CounterId(year);
         return await Collection
-            .Find(c => c.Id == CounterId)
+            .Find(c => c.Id == counterId)
             .Project(c => c.LastReference)
             .FirstOrDefaultAsync(cancellationToken);
     }

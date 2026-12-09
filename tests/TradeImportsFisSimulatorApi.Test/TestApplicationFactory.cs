@@ -9,10 +9,13 @@ using TradeImportsFisSimulatorApi.IuuNotifications.Services;
 namespace TradeImportsFisSimulatorApi.Test;
 
 /// <summary>
-/// Runs the real application with MongoDB, the reference counter and SNS replaced by substitutes.
+/// Runs the real application with MongoDB, the reference counter and SNS replaced by substitutes, and the clock
+/// fixed at <see cref="Now"/>.
 /// </summary>
 public sealed class TestApplicationFactory : WebApplicationFactory<Program>
 {
+    public static readonly DateTimeOffset Now = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+
     public IIuuNotificationRepository Repository { get; } = Substitute.For<IIuuNotificationRepository>();
 
     public IIuuNotificationPublisher Publisher { get; } = Substitute.For<IIuuNotificationPublisher>();
@@ -33,6 +36,13 @@ public sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(ResetService);
             services.RemoveAll<IIuuReferenceCounter>();
             services.AddSingleton(ReferenceCounter);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
         });
     }
+}
+
+internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
 }

@@ -62,6 +62,7 @@ static void ConfigureServices(WebApplicationBuilder builder)
     services.AddHealthChecks();
 
     // App services
+    services.AddSingleton(TimeProvider.System);
     services.AddSingleton<IIuuNotificationRepository, IuuNotificationRepository>();
     services.AddSingleton<IIuuNotificationPublisher, IuuNotificationPublisher>();
     services.AddSingleton<IIuuReferenceCounter, IuuReferenceCounter>();

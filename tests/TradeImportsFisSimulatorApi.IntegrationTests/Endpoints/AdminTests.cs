@@ -39,6 +39,17 @@ public class AdminTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task NextId_ShouldBeInFisFormatForCurrentYear()
+    {
+        using var client = CreateHttpClient();
+
+        var nextId = await GetNextId(client);
+
+        Assert.Matches("^GBN-FIS-[0-9]{2}-[0-9A-HJKMNP-TV-Z]{6}$", nextId);
+        Assert.StartsWith($"GBN-FIS-{CurrentYear:D2}-", nextId);
+    }
+
+    [Fact]
     public async Task NextId_AfterReset_ShouldCarryOnFromCounter()
     {
         using var client = CreateHttpClient();
@@ -57,10 +68,10 @@ public class AdminTests : IntegrationTestBase
     private static async Task<long> NextUnusedNumber(HttpClient client)
     {
         var nextId = await GetNextId(client);
-        return long.Parse(nextId!.Split('.').Last()) + 1;
+        return FisSequence(nextId!) + 1;
     }
 
-    private static string Reference(long number) => $"IUU.GB.2026.{number:D7}";
+    private static string Reference(long number) => FisReference(CurrentYear, number);
 
     private static async Task Reset(HttpClient client)
     {
