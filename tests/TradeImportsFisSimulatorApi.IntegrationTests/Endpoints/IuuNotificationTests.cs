@@ -75,8 +75,8 @@ public class IuuNotificationTests : SqsTestBase
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.NotNull(await FindIuuNotification(reference));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await FindIuuNotification(reference));
     }
 
     [Fact]
