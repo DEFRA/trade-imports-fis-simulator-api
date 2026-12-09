@@ -10,7 +10,7 @@ namespace TradeImportsFisSimulatorApi.Test.IuuNotifications.Endpoints;
 
 public class IuuNotificationEndpointsTest
 {
-    private const string Reference = "IUU.GB.2026.0000001";
+    private const string Reference = "GBN-FIS-26-000001";
 
     [Fact]
     public async Task Post_WhenNew_ShouldPersistPublishAndReturnCreated()
@@ -104,6 +104,38 @@ public class IuuNotificationEndpointsTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await factory.Repository.DidNotReceiveWithAnyArgs().CreateAsync(default!, Arg.Any<CancellationToken>());
         await factory.Publisher.DidNotReceiveWithAnyArgs().PublishAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    // Any reference is accepted, so consumers can be tested with references they do not expect.
+    [Theory]
+    [InlineData("IUU.GB.2026.0000001")]
+    [InlineData("GBN-FIS-2026-000001")]
+    [InlineData("GBN-FIS-26-00000I")]
+    [InlineData("GBN-FIS-26-00000L")]
+    [InlineData("GBN-FIS-26-00000O")]
+    [InlineData("GBN-FIS-26-00000U")]
+    [InlineData("gbn-fis-26-000001")]
+    [InlineData("GBN-FIS-26-0000001")]
+    [InlineData("1")]
+    public async Task Post_WhenReferenceNotInFisFormat_ShouldStillPersistAndPublish(string reference)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new TestApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            $"/iuunotification/{Uri.EscapeDataString(reference)}",
+            new { iuuCheckOutcome = "IUUOK" },
+            cancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await factory
+            .Repository.Received(1)
+            .CreateAsync(Arg.Is<IuuNotificationDocument>(d => d.Id == reference), Arg.Any<CancellationToken>());
+        await factory
+            .Publisher.Received(1)
+            .PublishAsync(Arg.Is<IuuNotification>(n => n.Reference == reference), Arg.Any<CancellationToken>());
     }
 
     [Fact]

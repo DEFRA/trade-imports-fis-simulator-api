@@ -30,7 +30,7 @@ The message has the shape the
 | `PUT`    | `/iuunotification/{reference}`  | Updates a notification's check outcome and `lastUpdated`, stores the change and publishes it.                                       | `200` with the notification, `400` if `iuuCheckOutcome` is missing or blank, `404` if the reference does not exist |
 | `DELETE` | `/iuunotification/{reference}`  | Deletes a notification from MongoDB. No event is published.                                                                         | `204`, `404` if the reference does not exist                         |
 | `POST`   | `/admin/reset`                  | Deletes every document in every collection in the simulator's database, except the `counters` collection. Indexes are kept.        | `204`                                                                |
-| `GET`    | `/admin/nextId`                 | Returns the next reference to use. See [next id](#next-id).                                                                         | `200` with `{ "nextId": "IUU.GB.2026.0000042" }`, or `"1"` if none created yet |
+| `GET`    | `/admin/nextId`                 | Returns the next reference to use. See [next id](#next-id).                                                                         | `200` with `{ "nextId": "GBN-FIS-26-00001B" }`, or `"GBN-FIS-26-000001"` if none created this year |
 | `GET`    | `/health`                       | Health check.                                                                                                                       | `200`                                                                |
 
 `POST` and `PUT` take the IUU check outcome as the request body:
@@ -46,7 +46,7 @@ simulator refuses only a missing or blank value, so other values can be sent to 
 Example:
 
 ```bash
-curl -X POST http://localhost:8085/iuunotification/IUU.GB.2026.0000001 \
+curl -X POST http://localhost:8085/iuunotification/GBN-FIS-26-000001 \
   -H "Content-Type: application/json" \
   -H "x-cdp-request-id: my-trace-id" \
   -d '{ "iuuCheckOutcome": "IUUOK" }'
@@ -67,16 +67,29 @@ query string it returns the 10 most recently created. Notifications created at t
 curl "http://localhost:8085/iuunotification?skip=10&limit=5&sortOrder=desc"
 ```
 
+### FIS references
+
+FIS numbers its notifications in the format `GBN-FIS-YY-XXXXXX`, matching
+`^GBN-FIS-[0-9]{2}-[0-9A-HJKMNP-TV-Z]{6}$`, and `GET /admin/nextId` issues references in it:
+
+- `YY` is the two digit year, e.g. `26` for 2026.
+- `XXXXXX` is a sequence number in [Crockford base 32](https://www.crockford.com/base32.html), zero padded: the digits
+  `0`-`9` and the capital letters `A`-`Z` except `I`, `L`, `O` and `U`. So `000009` is followed by `00000A`, and
+  `00000Z` by `000010`.
+
+The simulator does not enforce the format: any reference is accepted, so consumers can be tested with references
+they do not expect. Only references in the FIS format move the next id.
+
 ### Next id
 
-Each time a notification is created, its reference is recorded in the `counters` collection if its trailing number is
-larger than the one already recorded. `GET /admin/nextId` takes that reference and adds one to its trailing number,
-keeping the prefix and zero padding, so `IUU.GB.2026.0000041` gives `IUU.GB.2026.0000042`.
+Each time a notification is created, its reference is recorded in the `counters` collection, one counter per year,
+if its sequence number is larger than the one already recorded for that year. `GET /admin/nextId` takes the current
+year's reference and adds one to its sequence number, so `GBN-FIS-26-00001A` gives `GBN-FIS-26-00001B`. The first of
+each year is `GBN-FIS-YY-000001`.
 
-- The counter is not cleared by `/admin/reset` or by deleting notifications, so ids are not reused after the data is
-  cleared. To start again from 1, delete the `counters` collection in MongoDB.
+- The counters are not cleared by `/admin/reset` or by deleting notifications, so ids are not reused after the data is
+  cleared. To start again from 000001, delete the `counters` collection in MongoDB.
 - Calling `nextId` does not reserve the id. It changes only when a notification with a larger number is created.
-- References that do not end in a number, or whose number does not fit in a 64-bit integer, are not recorded.
 
 ## Published messages
 
@@ -84,7 +97,7 @@ Each message body is the `IuuNotification`, the same for creates and updates:
 
 ```json
 {
-  "reference": "IUU.GB.2026.0000001",
+  "reference": "GBN-FIS-26-000001",
   "lastUpdated": "2026-10-28T06:49:21.6869234Z",
   "iuuCheckOutcome": "IUUOK"
 }
@@ -100,7 +113,7 @@ header, when it was sent. No `MessageType` attribute is sent: the processor's co
 In MongoDB each notification is stored with its reference as `_id` and the time it was created:
 
 ```json
-{ "_id": "IUU.GB.2026.0000001", "created": "...", "iuuNotification": { "reference": "...", "lastUpdated": "...", "iuuCheckOutcome": "IUUOK" } }
+{ "_id": "GBN-FIS-26-000001", "created": "...", "iuuNotification": { "reference": "...", "lastUpdated": "...", "iuuCheckOutcome": "IUUOK" } }
 ```
 
 ## Solution layout
